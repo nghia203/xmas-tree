@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Christmas Tree</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,7 +10,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: #03050b; overflow: hidden; }
   body { cursor: none; }
-  canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+  canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
 </style>
 </head>
 <body>
@@ -558,12 +558,16 @@ function makeRng(seed) {
 
 <!-- Renderer: projects the points and draws them as coloured letters. -->
 <script>
-(() => {
+// one scene per window size: a resize swaps the scene but keeps the clock, so the tree never regrows
+function scene(t) {
   'use strict';
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-  const H = 1360, CW = 9, CHH = 15, COLS = Math.round(H * screen.width / screen.height / CW), ROWS = Math.floor(H / CHH);
+  // the room fills the window; a narrow one drops the fireplace and hangs one tall window behind the tree
+  const ASPECT = cv.clientWidth / cv.clientHeight || 16 / 9, ROOMY = ASPECT >= 1.2;
+  const H = Math.round(Math.max(ROOMY ? 1360 : 1780, (ROOMY ? 2330 : 780) / ASPECT));
+  const CW = 9, CHH = 15, COLS = Math.round(H * ASPECT / CW), ROWS = Math.floor(H / CHH);
+  const OY = Math.floor((H - 1360) / CHH) * CHH;   // extra height goes above the tree
   const W = COLS * CW, WIDE = W / 1080;   // the star and snow counts were tuned for 1080 px
-  cv.width = W; cv.height = H;
   const NC = COLS * ROWS;
   const FONT = '"JetBrains Mono", Menlo, Consolas, monospace';
   const qs = new URLSearchParams(location.search);
@@ -597,7 +601,7 @@ function makeRng(seed) {
   });
 
   // ---------- camera
-  const CAM_H = 1.9, CAM_D = 6.5, TGT_Y = 1.35, F = 1970, CX = W / 2, CY = 760;
+  const CAM_H = 1.9, CAM_D = 6.5, TGT_Y = 1.35, F = 1970, CX = W / 2, CY = 760 + OY;
   const PHI = Math.atan2(CAM_H - TGT_Y, CAM_D), SP = Math.sin(PHI), CP = Math.cos(PHI);
   const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
   const [LX, LY, LZ] = norm([-0.5, 0.6, 0.62]);
@@ -654,12 +658,13 @@ function makeRng(seed) {
 
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   // ---------- room layout (px); window edges sit on the letter grid
-  // shortcut: windows left and right of the tree, fireplace far right, so it needs a landscape monitor
   const snap = x => Math.round(x / CW) * CW;
-  const FLOOR_Y = 1009, WIN_Y0 = 17 * CHH, WIN_Y1 = 54 * CHH, TRANSOM = 24 * CHH;
-  const FPX = W - 580, FPW = 520, MANTEL = 560;
-  const BOX = { x: FPX + 110, y: 726, w: 300, h: 262 };   // the firebox opening
-  const WINDOWS = [[snap(Math.max(100, CX - 1040)), snap(CX - 330), 3], [snap(CX + 300), snap(FPX - 90), 2]];
+  const FLOOR_Y = 1009 + OY, WIN_Y0 = (ROOMY ? 17 : 8) * CHH, WIN_Y1 = 54 * CHH + OY, TRANSOM = WIN_Y0 + 7 * CHH;
+  const FPX = W - 580, FPW = 520, MANTEL = 560 + OY;
+  const SLEIGH_Y = ROOMY ? 390 + (OY >> 1) : 500, GREET_Y = ROOMY ? 560 + (OY >> 1) : 300;
+  const BOX = { x: FPX + 110, y: 726 + OY, w: 300, h: 262 };   // the firebox opening
+  const WINDOWS = ROOMY ? [[snap(Math.max(100, CX - 1040)), snap(CX - 330), 3], [snap(CX + 300), snap(FPX - 90), 2]]
+    : [[snap(Math.max(90, CX - 500)), snap(Math.min(W - 90, CX + 500)), 3]];
   const PANES = WINDOWS.flatMap(([x0, x1, n]) => Array.from({ length: n }, (_, i) => {
     const a = i ? snap(x0 + (x1 - x0) * i / n) + CW : x0, b = i < n - 1 ? snap(x0 + (x1 - x0) * (i + 1) / n) - CW : x1;
     return [[a, WIN_Y0, b - a, TRANSOM - WIN_Y0], [a, TRANSOM + CHH, b - a, WIN_Y1 - TRANSOM - CHH]];
@@ -669,12 +674,13 @@ function makeRng(seed) {
     for (let r = y / CHH; r < (y + h) / CHH; r++) for (let c = x / CW; c < (x + w) / CW; c++) OUT[r * COLS + c] = 1;
   }
   const sr = makeRng(99);
-  const STARS = Array.from({ length: Math.round(280 * WIDE) }, () => {
-    const row = (sr() * 46) | 0, col = (sr() * COLS) | 0, u = sr();
+  const STARS = Array.from({ length: Math.round(280 * WIDE * H / 1360) }, () => {
+    const row = (sr() * (46 + OY / CHH)) | 0, col = (sr() * COLS) | 0, u = sr();
     return [row * COLS + col, code(u < 0.85 ? '.' : u < 0.95 ? '+' : '*'), 0.25 + 0.5 * sr(), sr() * TAU];
   });
-  const FLAKES = Array.from({ length: Math.round(650 * WIDE) }, () => [
-    (-3.6 + 7.2 * sr()) * WIDE, sr() * 4, -3 + 5.6 * sr(), 0.16 + 0.24 * sr(), sr() * TAU]);
+  const FALL = 4 + OY / 200;   // metres a flake falls before it starts over
+  const FLAKES = Array.from({ length: Math.round(650 * WIDE * H / 1360) }, () => [
+    (-3.6 + 7.2 * sr()) * WIDE, sr() * FALL, -3 + 5.6 * sr(), 0.16 + 0.24 * sr(), sr() * TAU]);
 
   // ---------- offscreen layers
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -686,16 +692,16 @@ function makeRng(seed) {
     const lin = (x0, y0, x1, y1, ...st) => { const g = c.createLinearGradient(x0, y0, x1, y1); st.forEach((v, i) => g.addColorStop(i / (st.length - 1), v)); return g; };
     const disc = (x, y, rx, ry, f, rot = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); c.fill(); };
     // wallpaper, wainscot, skirting
-    for (let x = 0; x < W; x += 72) { rect(x, 0, 36, 860, '#3a1b20'); rect(x + 36, 0, 36, 860, '#301519'); }
+    for (let x = 0; x < W; x += 72) { rect(x, 0, 36, FLOOR_Y, '#3a1b20'); rect(x + 36, 0, 36, FLOOR_Y, '#301519'); }
     rect(0, 0, W, 34, '#6b4a33');
-    rect(0, 860, W, 149, '#4a2f20'); rect(0, 852, W, 12, '#7d5738'); rect(0, 985, W, 24, '#6b4830');
-    for (let x = 24; x < W; x += 144) { c.strokeStyle = '#2f1c12'; c.lineWidth = 7; c.strokeRect(x, 884, 108, 82); }
+    rect(0, FLOOR_Y - 149, W, 149, '#4a2f20'); rect(0, FLOOR_Y - 157, W, 12, '#7d5738'); rect(0, FLOOR_Y - 24, W, 24, '#6b4830');
+    for (let x = 24; x < W; x += 144) { c.strokeStyle = '#2f1c12'; c.lineWidth = 7; c.strokeRect(x, FLOOR_Y - 125, 108, 82); }
     // floorboards run towards the viewer
     rect(0, FLOOR_Y, W, H - FLOOR_Y, lin(0, FLOOR_Y, 0, H, '#4b2d18', '#6e4322'));
     c.strokeStyle = '#2a170b'; c.lineWidth = 5;
     for (let k = -24; k <= 24; k++) { c.beginPath(); c.moveTo(CX + k * 90, FLOOR_Y); c.lineTo(CX + k * 185, H); c.stroke(); }
     // rug under the tree
-    disc(CX, 1194, 520, 150, '#c9a050'); disc(CX, 1194, 500, 141, '#7c1720'); disc(CX, 1194, 420, 116, '#c9a050'); disc(CX, 1194, 406, 110, '#8d1d27');
+    disc(CX, FLOOR_Y + 185, 520, 150, '#c9a050'); disc(CX, FLOOR_Y + 185, 500, 141, '#7c1720'); disc(CX, FLOOR_Y + 185, 420, 116, '#c9a050'); disc(CX, FLOOR_Y + 185, 406, 110, '#8d1d27');
 
     // windows: night sky, snowy hills and pines, frame, sill, curtains
     for (const [x0, x1] of WINDOWS) {
@@ -703,21 +709,22 @@ function makeRng(seed) {
       rect(x0 - 40, WIN_Y1 + 14, x1 - x0 + 80, 20, '#efdfc4');
     }
     c.save(); c.beginPath(); PANES.forEach(p => c.rect(...p)); c.clip();
-    rect(0, 0, W, 900, lin(0, WIN_Y0, 0, WIN_Y1, '#060b1c', '#14213f'));
-    const hill = x => 742 + 22 * Math.sin(x / 130) + 12 * Math.sin(x / 47);
+    rect(0, 0, W, WIN_Y1, lin(0, WIN_Y0, 0, WIN_Y1, '#060b1c', '#14213f'));
+    const hill = x => WIN_Y1 - 68 + 22 * Math.sin(x / 130) + 12 * Math.sin(x / 47);
     for (let x = 0; x < W; x += 38 + 40 * rnd()) {
       const h = 50 + 60 * rnd(), y = hill(x) + 8;
       c.fillStyle = '#1d3a3a';
       for (let k = 0; k < 3; k++) { const w = 12 + 9 * k, ty = y - h + k * h * 0.27; c.beginPath(); c.moveTo(x, ty); c.lineTo(x - w, ty + h * 0.45); c.lineTo(x + w, ty + h * 0.45); c.fill(); }
     }
-    c.beginPath(); c.moveTo(0, 900); for (let x = 0; x <= W; x += 12) c.lineTo(x, hill(x)); c.lineTo(W, 900); c.fillStyle = lin(0, 720, 0, 810, '#a9bfe6', '#6f86b5'); c.fill();
+    c.beginPath(); c.moveTo(0, WIN_Y1); for (let x = 0; x <= W; x += 12) c.lineTo(x, hill(x)); c.lineTo(W, WIN_Y1); c.fillStyle = lin(0, WIN_Y1 - 90, 0, WIN_Y1, '#a9bfe6', '#6f86b5'); c.fill();
     c.restore();
     const drape = (x, w) => {
       for (let i = 0; i < 5; i++) rect(x + i * w / 5, WIN_Y0 - 44, w / 5 + 1, WIN_Y1 - WIN_Y0 + 84, lin(x + i * w / 5, 0, x + (i + 1) * w / 5, 0, '#6d1018', '#b3232e', '#6d1018'));
-      rect(x - 3, 660, w + 6, 16, '#e0b04c');
+      rect(x - 3, WIN_Y1 - 150, w + 6, 16, '#e0b04c');
     };
     for (const [x0, x1] of WINDOWS) { drape(x0 - 72, 60); drape(x1 + 12, 60); rect(x0 - 88, WIN_Y0 - 56, x1 - x0 + 176, 12, '#d7a548'); }
 
+    if (ROOMY) {
     // chimney breast in brick
     const bricks = (x, y, w, h) => {
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); rect(x, y, w, h, '#3b2520');
@@ -735,7 +742,7 @@ function makeRng(seed) {
     for (const [a, b, d, e] of [[60, 236, 240, 240], [80, 212, 226, 232], [92, 230, 206, 200]]) {
       for (const [w, f] of [[30, '#3a1f12'], [18, '#7a4524']]) { c.strokeStyle = f; c.lineWidth = w; c.beginPath(); c.moveTo(BOX.x + a, BOX.y + b); c.lineTo(BOX.x + d, BOX.y + e); c.stroke(); }
     }
-    rect(FPX - 30, 988, FPW + 60, 22, '#a8977f'); rect(FPX - 44, 1010, FPW + 88, 24, '#7d6f5e');
+    rect(FPX - 30, FLOOR_Y - 21, FPW + 60, 22, '#a8977f'); rect(FPX - 44, FLOOR_Y + 1, FPW + 88, 24, '#7d6f5e');
     // mantel with candles and a garland
     rect(FPX - 30, MANTEL, FPW + 60, 28, '#a86d3c'); rect(FPX - 16, MANTEL + 28, FPW + 32, 12, '#6f4423');
     for (const [dx, h] of [[24, 70], [62, 48], [FPW - 62, 48], [FPW - 24, 70]]) {
@@ -753,13 +760,15 @@ function makeRng(seed) {
       rect(x - 6, y - 4, 56, 26, '#f6f2ea'); disc(x + 70, y + 98, 11, 11, '#f0c24f');
     });
     // wreath above the mantel
-    const wx = FPX + FPW / 2, wy = 330;
+    const wx = FPX + FPW / 2, wy = MANTEL - 230;
     for (let i = 0; i < 520; i++) { const a = rnd() * TAU, r = 84 + 13 * rnd.normal(); disc(wx + r * Math.cos(a), wy + r * Math.sin(a), 13, 5, ['#2f7a3a', '#1f5c2b', '#48994a'][i % 3], a + 1); }
     for (let i = 0; i < 12; i++) disc(wx + 84 * Math.cos(i * TAU / 12), wy + 84 * Math.sin(i * TAU / 12), 9, 9, i % 2 ? '#e0303a' : '#f0c24f');
     disc(wx - 26, wy + 84, 28, 15, '#d62a2a', 0.35); disc(wx + 26, wy + 84, 28, 15, '#d62a2a', -0.35); disc(wx, wy + 84, 11, 11, '#8d1520');
+    }
 
     // presents stacked by the window and by the hearth
     const present = (x, y, w, h, col, side, rib) => {
+      y += OY;
       const d = w * 0.22;
       disc(x + w / 2 + d / 2, y, w * 0.68, 12, 'rgba(0,0,0,.45)');
       rect(x, y - h, w, h, col);
@@ -771,19 +780,19 @@ function makeRng(seed) {
       disc(bx - w * 0.13, by, w * 0.14, 10, rib, 0.4); disc(bx + w * 0.13, by, w * 0.14, 10, rib, -0.4);
     };
     const RED = ['#cf222e', '#7f121b'], GRN = ['#2b8a4b', '#17522b'], BLU = ['#2f62d0', '#1a3a80'], CRM = ['#efe4cc', '#a89a7c'], GLD = '#f2c550';
-    const wl = WINDOWS[0][0], hr = FPX - 250;
+    const wl = WINDOWS[0][0], hr = ROOMY ? FPX - 250 : W - 400;
     present(wl + 40, 1072, 150, 128, ...BLU, GLD); present(wl + 250, 1066, 120, 170, ...RED, '#f6f2ea');
     present(wl + 66, 936, 96, 72, ...CRM, '#cf222e');
     present(wl - 30, 1180, 130, 96, ...GRN, '#f6f2ea'); present(wl + 150, 1196, 190, 104, ...RED, GLD); present(wl + 390, 1150, 110, 88, ...CRM, '#2b8a4b');
     present(hr + 60, 1090, 120, 142, ...GRN, GLD); present(hr + 130, 1190, 170, 110, ...BLU, '#f6f2ea'); present(hr + 158, 1074, 96, 64, ...RED, GLD);
-    present(FPX + 330, 1180, 150, 116, ...RED, '#f6f2ea'); present(FPX + 200, 1240, 120, 90, ...CRM, '#cf222e');
+    if (ROOMY) { present(FPX + 330, 1180, 150, 116, ...RED, '#f6f2ea'); present(FPX + 200, 1240, 120, 90, ...CRM, '#cf222e'); }
 
     // light: dim corners, warm pools from the tree and the fire
     c.globalCompositeOperation = 'multiply';
     const pool = (x, y, r, ...st) => { const g = c.createRadialGradient(x, y, 40, x, y, r); st.forEach((v, i) => g.addColorStop(i / (st.length - 1), v)); return g; };
-    rect(0, 0, W, H, pool(CX + 200, 860, 1500, '#ffffff', '#e8d3c0', '#8f7f86'));
+    rect(0, 0, W, H, pool(CX + 200, FLOOR_Y - 149, 1500, '#ffffff', '#e8d3c0', '#8f7f86'));
     c.globalCompositeOperation = 'source-over';
-    rect(0, 0, W, H, pool(CX, 780, 520, 'rgba(255,196,110,.13)', 'rgba(255,170,80,.05)', 'rgba(255,170,80,0)'));
+    rect(0, 0, W, H, pool(CX, CY + 20, 520, 'rgba(255,196,110,.13)', 'rgba(255,170,80,.05)', 'rgba(255,170,80,0)'));
     return cv2;
   }
   const G1 = mk(W / 4, H / 4), G2 = mk(W / 8, H / 8), G3 = mk(W / 16, Math.ceil(H / 16));
@@ -863,7 +872,7 @@ function makeRng(seed) {
   }
   const sleighAt = tt => {
     const q = (tt - PASS0) / PASS_DUR;
-    return [-SPW + (W + SPW) * q, 390 - 46 * Math.sin(q * Math.PI) + 10 * Math.sin(q * TAU * 2)];
+    return [-SPW + (W + SPW) * q, SLEIGH_Y - 46 * Math.sin(q * Math.PI) + 10 * Math.sin(q * TAU * 2)];
   };
   const SL_CELLS = [], SL_COVER = new Uint8Array(NC);
   function rasterSleigh(t) {
@@ -929,8 +938,8 @@ function makeRng(seed) {
     const c = mk(W, H), g = c.getContext('2d', { willReadFrequently: true });
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const LINES_G = [
-      { txt: 'Merry', px: 124, cy: 560, col: [0.93, 0.96, 1], ramp: '#%@&8' },
-      { txt: 'Christmas', px: 124, cy: 690, col: [0.93, 0.96, 1], ramp: '#%@&8' }];
+      { txt: 'Merry', px: 124, cy: GREET_Y, col: [0.93, 0.96, 1], ramp: '#%@&8' },
+      { txt: 'Christmas', px: 124, cy: GREET_Y + 130, col: [0.93, 0.96, 1], ramp: '#%@&8' }];
     const GW = 6, GH = 8;
     // written on the big window
     const [gx0, gx1] = WINDOWS[0], GX = (gx0 + gx1) / 2, GMAX = gx1 - gx0 - 40;
@@ -1086,7 +1095,7 @@ function makeRng(seed) {
     }
     // falling snow, only outside the windows
     for (const [x0, y0, z, v, ph] of FLAKES) {
-      const y = 3.9 - ((3.9 - y0 + v * t) % 4.0);
+      const y = FALL - 0.1 - ((FALL - 0.1 - y0 + v * t) % FALL);
       if (y < 0.02) continue;
       const x = x0 + 0.1 * Math.sin(t * 0.6 + ph);
       const ry = y - CAM_H, rz = z - CAM_D, zc = -ry * SP - rz * CP;
@@ -1111,7 +1120,7 @@ function makeRng(seed) {
     ctx.drawImage(BG, 0, 0);
     ctx.font = `15px ${FONT}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
     g1.clearRect(0, 0, G1.width, G1.height);
-    drawFire(t);
+    if (ROOMY) drawFire(t);
     ctx.fillStyle = '#070a0b';   // the tree hides the room behind it
     for (let idx = 0; idx < NC; idx++) if (DEP[idx] < 1e8 && CHR[idx]) ctx.fillRect((idx % COLS) * CW, ((idx / COLS) | 0) * CHH, CW, CHH);
     let last = '';
@@ -1204,8 +1213,9 @@ function makeRng(seed) {
   }
 
   // ---------- clock
-  let t = Math.max(0, +(qs.get('t') || 0)); const playing = qs.get('pause') !== '1'; let prev = performance.now();
+  const playing = qs.get('pause') !== '1'; let live = true, prev = performance.now();
   function tick(now) {
+    if (!live) return;
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
     if (dt > 0) fpsAvg += (Math.min(60, 1 / dt) - fpsAvg) * 0.05;
     if (playing) t += dt;   // grows once, then the finished tree stays
@@ -1215,9 +1225,17 @@ function makeRng(seed) {
     requestAnimationFrame(tick);
   }
   const fontsIn = Promise.all([document.fonts.load(`26px ${FONT}`), document.fonts.load(`700 26px ${FONT}`)]);
-  const start = () => { buildGreeting(); bakeRoom(); requestAnimationFrame(now => { prev = now; tick(now); }); };
+  const start = () => { if (!live) return; cv.width = W; cv.height = H; buildGreeting(); bakeRoom(); requestAnimationFrame(now => { prev = now; tick(now); }); };
   Promise.race([fontsIn, new Promise(r => setTimeout(r, 2500))]).then(start, start);
-})();
+  return () => { live = false; return t; };
+}
+
+let endScene = scene(Math.max(0, +(new URLSearchParams(location.search).get('t') || 0))), resizing;
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { endScene = scene(endScene()); }, 150); });
+// click, tap or F: browsers only allow full screen after one of these
+const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch(() => {});
+addEventListener('click', toggleFull);
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.repeat) toggleFull(); });
 </script>
 </body>
 </html>
