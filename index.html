@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASCII Christmas Tree | JooJhome</title>
+<title>Christmas Tree</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -350,7 +350,7 @@
       if (a.layer === 'front' || PS.sign) front += piece; else g += piece;
     });
     if (PS.sign) {
-      const txt = String(signText || 'JooJhome').replace(/[<>&]/g, '');
+      const txt = String(signText || 'Merry Christmas').replace(/[<>&]/g, '');
       front = `<rect x="128" y="292" width="152" height="78" rx="8" fill="#FFFFFF" ${S()}/><text x="204" y="342" text-anchor="middle" font-family="'IBM Plex Sans Thai', 'Noto Sans Thai', sans-serif" font-weight="800" font-size="${txt.length > 8 ? 22 : 28}" fill="${INK}">${txt}</text>` + front;
     }
     if (PS.desk) front += `<rect x="146" y="318" width="116" height="62" rx="7" fill="#C9CDD3" ${S()}/><circle cx="204" cy="348" r="9" fill="#F7F4EE"/><path d="M138,380 L270,380" stroke="${LINE}" stroke-width="${10 + 9 * LW}" stroke-linecap="round"/><path d="M138,380 L270,380" stroke="#9EA3AB" stroke-width="10" stroke-linecap="round"/>`;
@@ -369,14 +369,14 @@
     if (headOnly) {
       const grip = (x, y) => merged([...[-12, -4, 4, 12].map(d => `rect x="${d - 4}" y="-16" width="8" height="18" rx="4"`), 'path d="M-18,-2 C-18,12 18,12 18,-2 Z"'], `translate(${x} ${y})`) + [-8, 0, 8].map(d => crease(`M${d},-14 L${d},-2`)).join('') + '</g>';
       const peek = pose === 'peek' ? grip(158, 280) + grip(258, 278) : '';
-      return `<svg class="jc pose-${pose} face-${face}" viewBox="84 -6 244 292" role="img" aria-label="JooJhome ${face}"><g class="jc-body"${felt}>${headSvg}${peek}</g></svg>`;
+      return `<svg class="jc pose-${pose} face-${face}" viewBox="84 -6 244 292" role="img" aria-label="Merry Christmas ${face}"><g class="jc-body"${felt}>${headSvg}${peek}</g></svg>`;
     }
     const { back, front } = body(pose, outfit, o.sign);
     const lift = PS.lift || 0;
     const feetY = Math.max(...LEGS[PS.legs].map(l => l[2][1]));
     const shY = 262 + (feetY + 18 - 262) * .84;
     const sc = `transform="translate(204 262) scale(.84) translate(-204 -262)"`;
-    return `<svg class="jc pose-${pose} face-${face}" viewBox="62 -16 290 470" role="img" aria-label="JooJhome ${PS.name}"><ellipse cx="206" cy="${shY.toFixed(0)}" rx="${lift < -10 ? 48 : 64}" ry="8" fill="${INK}" opacity="${lift < -10 ? .09 : .14}"/><g class="jc-body" transform="translate(0 ${lift})"${felt}><g ${sc}>${back}</g>${headSvg}<g ${sc}>${front}</g></g></svg>`;
+    return `<svg class="jc pose-${pose} face-${face}" viewBox="62 -16 290 470" role="img" aria-label="Merry Christmas ${PS.name}"><ellipse cx="206" cy="${shY.toFixed(0)}" rx="${lift < -10 ? 48 : 64}" ry="8" fill="${INK}" opacity="${lift < -10 ? .09 : .14}"/><g class="jc-body" transform="translate(0 ${lift})"${felt}><g ${sc}>${back}</g>${headSvg}<g ${sc}>${front}</g></g></svg>`;
   }
   joojChan._raw = { POSES, L_SH, R_SH, solveArm };
   joojChan.POSES = Object.fromEntries([...Object.entries(POSES), ...Object.entries(HEAD_POSES)].map(([k, v]) => [k, { name: v.name, use: v.use, face: v.face || 'smile' }]));
@@ -569,7 +569,7 @@ function makeRng(seed) {
   const qs = new URLSearchParams(location.search);
 
   // ---------- timeline: [start, end] in seconds for each block of build()
-  const T_END = 23.5, HOLD = 276.5, LOOP = T_END + HOLD;
+  const T_END = 23.5;
   const GREET0 = T_END + 0.5;   // the snow falls into a greeting
   const WIN = {
     trunk: [0.15, 0.9], needles: [0.95, 5.1], snow: [5.15, 6.55], garland: [6.6, 8.25],
@@ -1201,9 +1201,6 @@ function makeRng(seed) {
     }
 
     if (qs.get('sprite') === '1') { paintSleigh(t); ctx.fillStyle = '#334'; ctx.fillRect(20, 20, SPW * 2, SPH * 2); ctx.drawImage(SPR, 20, 20, SPW * 2, SPH * 2); }
-    // loop fade
-    const fade = (t - (LOOP - 0.8)) / 0.8;
-    if (fade > 0) { ctx.fillStyle = `rgba(3,5,11,${Math.min(1, fade)})`; ctx.fillRect(0, 0, W, H); }
   }
 
   // ---------- clock
@@ -1211,7 +1208,7 @@ function makeRng(seed) {
   function tick(now) {
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
     if (dt > 0) fpsAvg += (Math.min(60, 1 / dt) - fpsAvg) * 0.05;
-    if (playing) { t += dt; if (t > LOOP) t = 0; }
+    if (playing) t += dt;   // grows once, then the finished tree stays
     // slow machine: thin the needles and snow
     lodAt += dt; if (lodAt > 2.5) { lodAt = 0; if (fpsAvg < 30 && LOD < 2) LOD++; }
     frame(t);
